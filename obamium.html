@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f1117" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Obamium</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: #0f1117;
+      color: #f0f2f5;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 16px;
+    }
+    .app { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 14px; }
+    h1 { text-align: center; font-size: 1.5rem; letter-spacing: 0.5px; }
+
+    .pickers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .card {
+      background: #1a1d27;
+      border: 1px solid #2b3040;
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title { font-size: 0.85rem; color: #a0a8b8; font-weight: 600; }
+    .thumb {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #11131a;
+      border-radius: 8px;
+      object-fit: cover;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #5a6275;
+      font-size: 0.8rem;
+      overflow: hidden;
+    }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+    .preview-box {
+      background: #1a1d27;
+      border: 1px solid #2b3040;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    canvas {
+      width: 100%;
+      max-width: 360px;
+      aspect-ratio: 1 / 1;
+      background: #11131a;
+      border-radius: 8px;
+      display: block;
+    }
+
+    .settings {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      background: #1a1d27;
+      border: 1px solid #2b3040;
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 0.78rem; color: #a0a8b8; }
+    select {
+      background: #11131a;
+      color: #f0f2f5;
+      border: 1px solid #2b3040;
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 0.9rem;
+    }
+
+    .progress-wrap { display: flex; flex-direction: column; gap: 6px; }
+    .status { font-size: 0.85rem; color: #a0a8b8; }
+    .bar-bg { width: 100%; height: 8px; background: #1a1d27; border-radius: 99px; overflow: hidden; }
+    .bar-fill { width: 0%; height: 100%; background: #4f8cff; transition: width 0.15s ease; }
+
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    button, .file-btn {
+      background: #2b3040;
+      color: #f0f2f5;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      width: 100%;
+    }
+    button.primary { background: #4f8cff; color: #fff; }
+    button.success { background: #2ea043; color: #fff; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    input[type="file"] { display: none; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Obamium</h1>
+
+    <div class="pickers">
+      <div class="card">
+        <div class="card-title">Source Image</div>
+        <div class="thumb" id="srcThumb">No image</div>
+        <label class="file-btn">
+          Choose Source
+          <input type="file" id="srcInput" accept="image/*" />
+        </label>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Target Image</div>
+        <div class="thumb" id="tgtThumb">No image</div>
+        <label class="file-btn">
+          Choose Target
+          <input type="file" id="tgtInput" accept="image/*" />
+        </label>
+      </div>
+    </div>
+
+    <div class="settings">
+      <div class="field">
+        <label for="gridSelect">Grid Detail</label>
+        <select id="gridSelect">
+          <option value="80">80 × 80 (Fast)</option>
+          <option value="112" selected>112 × 112 (Balanced)</option>
+          <option value="144">144 × 144 (Sharp)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="iterSelect">Swap Passes</label>
+        <select id="iterSelect">
+          <option value="400">400 (Quick)</option>
+          <option value="800" selected>800 (Balanced)</option>
+          <option value="1400">1400 (Cleanest)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="preview-box">
+      <div class="card-title">Video Preview</div>
+      <canvas id="canvas" width="480" height="480"></canvas>
+      <button id="playBtn" disabled>Play Preview</button>
+    </div>
+
+    <div class="progress-wrap">
+      <div class="status" id="statusText">Select both images to begin.</div>
+      <div class="bar-bg"><div class="bar-fill" id="progressBar"></div></div>
+    </div>
+
+    <div class="actions">
+      <button id="genBtn" class="primary" disabled>Generate Video</button>
+      <button id="saveBtn" class="success" disabled>Save Video</button>
+    </div>
+  </div>
+
+  <script>
+    const srcInput = document.getElementById("srcInput");
+    const tgtInput = document.getElementById("tgtInput");
+    const srcThumb = document.getElementById("srcThumb");
+    const tgtThumb = document.getElementById("tgtThumb");
+    const gridSelect = document.getElementById("gridSelect");
+    const iterSelect = document.getElementById("iterSelect");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const statusText = document.getElementById("statusText");
+    const progressBar = document.getElementById("progressBar");
+    const genBtn = document.getElementById("genBtn");
+    const playBtn = document.getElementById("playBtn");
+    const saveBtn = document.getElementById("saveBtn");
+
+    let srcImgEl = null;
+    let tgtImgEl = null;
+    let morphData = null;
+    let videoBlob = null;
+    let videoExt = "webm";
+    let animId = null;
+    let isPlaying = false;
+
+    function setProgress(pct, msg) {
+      progressBar.style.width = `${pct}%`;
+      statusText.textContent = msg;
+    }
+
+    function loadImageFile(file, thumbEl, onLoad) {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        thumbEl.innerHTML = "";
+        const preview = img.cloneNode();
+        thumbEl.appendChild(preview);
+        onLoad(img);
+        if (srcImgEl && tgtImgEl) {
+          genBtn.disabled = false;
+          setProgress(0, "Ready to generate.");
+        }
+      };
+      img.src = url;
+    }
+
+    srcInput.addEventListener("change", (e) => {
+      if (e.target.files[0]) loadImageFile(e.target.files[0], srcThumb, (img) => (srcImgEl = img));
+    });
+
+    tgtInput.addEventListener("change", (e) => {
+      if (e.target.files[0]) loadImageFile(e.target.files[0], tgtThumb, (img) => (tgtImgEl = img));
+    });
+
+    // Center-crop any image to a square gridSize x gridSize pixel array
+    function getSquarePixels(img, size) {
+      const off = document.createElement("canvas");
+      off.width = size;
+      off.height = size;
+      const octx = off.getContext("2d");
+      const minSide = Math.min(img.width, img.height);
+      const sx = (img.width - minSide) / 2;
+      const sy = (img.height - minSide) / 2;
+      octx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+      return octx.getImageData(0, 0, size, size).data;
+    }
+
+    function drawMorphFrame(data, t) {
+      const { n, gridSize, colors, startX, startY, dx, dy, perpX, perpY, arcScale, delay } = data;
+      const W = canvas.width;
+      const scale = W / gridSize;
+      const radius = scale * (t <= 0 || t >= 1 ? 0.52 : 0.85);
+
+      ctx.fillStyle = "#11131a";
+      ctx.fillRect(0, 0, W, W);
+
+      for (let i = 0; i < n; i++) {
+        let u = (t - delay[i]) / (1 - delay[i]);
+        if (u < 0) u = 0;
+        else if (u > 1) u = 1;
+        const s = u * u * (3 - 2 * u);
+        const arc = Math.sin(Math.PI * s) * arcScale[i];
+
+        const px = (startX[i] + dx[i] * s + perpX[i] * arc) * scale;
+        const py = (startY[i] + dy[i] * s + perpY[i] * arc) * scale;
+
+        ctx.fillStyle = colors[i];
+        if (t <= 0 || t >= 1) {
+          ctx.fillRect(px - scale * 0.5, py - scale * 0.5, scale + 0.5, scale + 0.5);
+        } else {
+          ctx.beginPath();
+          ctx.arc(px, py, radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    function stopPreview() {
+      isPlaying = false;
+      if (animId) cancelAnimationFrame(animId);
+      animId = null;
+      playBtn.textContent = "Play Preview";
+    }
+
+    function startPreview() {
+      if (!morphData) return;
+      isPlaying = true;
+      playBtn.textContent = "Stop Preview";
+      const holdStart = 800, morphDur = 2500, holdEnd = 1500;
+      const totalDur = holdStart + morphDur + holdEnd;
+      let startTime = performance.now();
+
+      function tick(now) {
+        if (!isPlaying) return;
+        const elapsed = (now - startTime) % totalDur;
+        let t = 0;
+        if (elapsed > holdStart && elapsed < holdStart + morphDur) {
+          t = (elapsed - holdStart) / morphDur;
+        } else if (elapsed >= holdStart + morphDur) {
+          t = 1;
+        }
+        drawMorphFrame(morphData, t);
+        animId = requestAnimationFrame(tick);
+      }
+      animId = requestAnimationFrame(tick);
+    }
+
+    playBtn.addEventListener("click", () => (isPlaying ? stopPreview() : startPreview()));
+
+    async function solvePixels(gridSize, iterations) {
+      const srcData = getSquarePixels(srcImgEl, gridSize);
+      const tgtData = getSquarePixels(tgtImgEl, gridSize);
+      const n = gridSize * gridSize;
+      const half = Math.floor(n / 2);
+
+      const currR = new Float32Array(n), currG = new Float32Array(n), currB = new Float32Array(n);
+      const tgtR = new Float32Array(n), tgtG = new Float32Array(n), tgtB = new Float32Array(n);
+      const currX = new Float32Array(n), currY = new Float32Array(n);
+      const tgtX = new Float32Array(n), tgtY = new Float32Array(n);
+      const origIdx = new Int32Array(n);
+      const perm = new Int32Array(n);
+
+      for (let i = 0; i < n; i++) {
+        const p = i * 4;
+        currR[i] = srcData[p] / 255; currG[i] = srcData[p + 1] / 255; currB[i] = srcData[p + 2] / 255;
+        tgtR[i] = tgtData[p] / 255;  tgtG[i] = tgtData[p + 1] / 255;  tgtB[i] = tgtData[p + 2] / 255;
+        const x = (i % gridSize) / gridSize;
+        const y = Math.floor(i / gridSize) / gridSize;
+        currX[i] = tgtX[i] = x;
+        currY[i] = tgtY[i] = y;
+        origIdx[i] = i;
+        perm[i] = i;
+      }
+
+      const proxW = 0.08;
+      const chunk = 20;
+
+      for (let step = 0; step < iterations; step += chunk) {
+        const end = Math.min(step + chunk, iterations);
+        for (let s = step; s < end; s++) {
+          // Fisher-Yates shuffle
+          for (let i = n - 1; i > 0; i--) {
+            const j = (Math.random() * (i + 1)) | 0;
+            const tmp = perm[i]; perm[i] = perm[j]; perm[j] = tmp;
+          }
+          for (let k = 0; k < half; k++) {
+            const a = perm[k], b = perm[k + half];
+
+            const dr1 = currR[a] - tgtR[a], dg1 = currG[a] - tgtG[a], db1 = currB[a] - tgtB[a];
+            const dr2 = currR[b] - tgtR[b], dg2 = currG[b] - tgtG[b], db2 = currB[b] - tgtB[b];
+            const dx1 = currX[a] - tgtX[a], dy1 = currY[a] - tgtY[a];
+            const dx2 = currX[b] - tgtX[b], dy2 = currY[b] - tgtY[b];
+            const before = (dr1*dr1 + dg1*dg1 + db1*db1 + dr2*dr2 + dg2*dg2 + db2*db2)
+                         + proxW * (dx1*dx1 + dy1*dy1 + dx2*dx2 + dy2*dy2);
+
+            const ar1 = currR[a] - tgtR[b], ag1 = currG[a] - tgtG[b], ab1 = currB[a] - tgtB[b];
+            const ar2 = currR[b] - tgtR[a], ag2 = currG[b] - tgtG[a], ab2 = currB[b] - tgtB[a];
+            const ax1 = currX[a] - tgtX[b], ay1 = currY[a] - tgtY[b];
+            const ax2 = currX[b] - tgtX[a], ay2 = currY[b] - tgtY[a];
+            const after = (ar1*ar1 + ag1*ag1 + ab1*ab1 + ar2*ar2 + ag2*ag2 + ab2*ab2)
+                        + proxW * (ax1*ax1 + ay1*ay1 + ax2*ax2 + ay2*ay2);
+
+            if (after < before) {
+              let t;
+              t = currR[a]; currR[a] = currR[b]; currR[b] = t;
+              t = currG[a]; currG[a] = currG[b]; currG[b] = t;
+              t = currB[a]; currB[a] = currB[b]; currB[b] = t;
+              t = currX[a]; currX[a] = currX[b]; currX[b] = t;
+              t = currY[a]; currY[a] = currY[b]; currY[b] = t;
+              t = origIdx[a]; origIdx[a] = origIdx[b]; origIdx[b] = t;
+            }
+          }
+        }
+        setProgress(Math.round(60 * (end / iterations)), `Matching pixels (${end}/${iterations})...`);
+        await new Promise((r) => setTimeout(r, 0));
+      }
+
+      const colors = new Array(n);
+      const startX = new Float32Array(n), startY = new Float32Array(n);
+      const dx = new Float32Array(n), dy = new Float32Array(n);
+      const perpX = new Float32Array(n), perpY = new Float32Array(n);
+      const arcScale = new Float32Array(n), delay = new Float32Array(n);
+
+      for (let i = 0; i < n; i++) {
+        const oi = origIdx[i];
+        const p = oi * 4;
+        colors[i] = `rgb(${srcData[p]},${srcData[p + 1]},${srcData[p + 2]})`;
+        const sx = (oi % gridSize) + 0.5;
+        const sy = Math.floor(oi / gridSize) + 0.5;
+        const tx = (i % gridSize) + 0.5;
+        const ty = Math.floor(i / gridSize) + 0.5;
+
+        startX[i] = sx; startY[i] = sy;
+        dx[i] = tx - sx; dy[i] = ty - sy;
+        perpX[i] = -dy[i]; perpY[i] = dx[i];
+        arcScale[i] = (Math.random() - 0.5) * 0.5;
+        delay[i] = Math.random() * 0.2;
+      }
+
+      return { n, gridSize, colors, startX, startY, dx, dy, perpX, perpY, arcScale, delay };
+    }
+
+    async function recordVideo(data) {
+      const mimeTypes = ["video/mp4", "video/webm;codecs=vp9", "video/webm"];
+      const mimeType = mimeTypes.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+      videoExt = mimeType.includes("mp4") ? "mp4" : "webm";
+
+      const stream = canvas.captureStream(30);
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 4_000_000 } : {});
+      const chunks = [];
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+
+      const done = new Promise((resolve) => {
+        recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType || "video/webm" }));
+      });
+
+      recorder.start();
+      const fps = 30;
+      const frameMs = 1000 / fps;
+      const totalFrames = 24 + 75 + 45; // 0.8s hold + 2.5s morph + 1.5s hold
+
+      for (let f = 0; f < totalFrames; f++) {
+        let t = 0;
+        if (f >= 24 && f < 99) t = (f - 24) / 75;
+        else if (f >= 99) t = 1;
+
+        drawMorphFrame(data, t);
+        setProgress(60 + Math.round(40 * ((f + 1) / totalFrames)), `Recording video (${f + 1}/${totalFrames})...`);
+        await new Promise((r) => setTimeout(r, frameMs));
+      }
+
+      recorder.stop();
+      return done;
+    }
+
+    genBtn.addEventListener("click", async () => {
+      stopPreview();
+      genBtn.disabled = true;
+      playBtn.disabled = true;
+      saveBtn.disabled = true;
+      videoBlob = null;
+
+      try {
+        const gridSize = parseInt(gridSelect.value, 10);
+        const iterations = parseInt(iterSelect.value, 10);
+        morphData = await solvePixels(gridSize, iterations);
+        videoBlob = await recordVideo(morphData);
+        setProgress(100, "Done! Preview or save your video.");
+        playBtn.disabled = false;
+        saveBtn.disabled = false;
+        startPreview();
+      } catch (err) {
+        setProgress(0, "Error: " + err.message);
+      } finally {
+        genBtn.disabled = false;
+      }
+    });
+
+    saveBtn.addEventListener("click", () => {
+      if (!videoBlob) return;
+      const url = URL.createObjectURL(videoBlob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `obamium_morph.${videoExt}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+  </script>
+</body>
+</html>
